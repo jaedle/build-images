@@ -28,6 +28,7 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
       docker-ce \
       docker-ce-cli \
       docker-compose-plugin \
+      fuse-overlayfs \
     && \
     rm -rf /var/lib/apt/lists/*
 
