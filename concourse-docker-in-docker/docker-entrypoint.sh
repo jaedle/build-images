@@ -11,6 +11,59 @@ DOCKERD_LOG_FILE="/tmp/docker.log"
 BASE_ENTRYPOINT="/entrypoint.sh"
 BINFMT_IMAGE_ARCHIVE="/opt/binfmt/binfmt.tar"
 
+## Data root lives on a Concourse baggageclaim volume, which is itself
+## backed by overlayfs on most worker configurations. The kernel refuses to
+## mount overlay2 on top of another overlayfs (mount fails with EINVAL), so
+## probe for real instead of assuming: try a throwaway overlay mount under
+## the data root first, fall back to the FUSE implementation, and only fall
+## back to vfs (whole-layer copies, much more disk-hungry) if neither works.
+
+probe_overlay() {
+  local probe_root="$1"
+  local lower="${probe_root}/lower" upper="${probe_root}/upper" work="${probe_root}/work" merged="${probe_root}/merged"
+  mkdir -p "${lower}" "${upper}" "${work}" "${merged}"
+
+  if mount -t overlay overlay -o "lowerdir=${lower},upperdir=${upper},workdir=${work}" "${merged}" 2>/dev/null; then
+    umount "${merged}"
+    return 0
+  fi
+  return 1
+}
+
+probe_fuse_overlayfs() {
+  local probe_root="$1"
+  command -v fuse-overlayfs >/dev/null || return 1
+  [[ -c /dev/fuse ]] || return 1
+
+  local lower="${probe_root}/lower" upper="${probe_root}/upper" work="${probe_root}/work" merged="${probe_root}/merged"
+  mkdir -p "${lower}" "${upper}" "${work}" "${merged}"
+
+  if fuse-overlayfs -o "lowerdir=${lower},upperdir=${upper},workdir=${work}" "${merged}" 2>/dev/null; then
+    fusermount -u "${merged}" 2>/dev/null || umount "${merged}"
+    return 0
+  fi
+  return 1
+}
+
+select_storage_driver() {
+  local data_root="$1"
+  local probe_root="${data_root}/.storage-driver-probe"
+
+  rm -rf "${probe_root}"
+
+  local driver
+  if probe_overlay "${probe_root}/overlay2"; then
+    driver=overlay2
+  elif probe_fuse_overlayfs "${probe_root}/fuse-overlayfs"; then
+    driver=fuse-overlayfs
+  else
+    driver=vfs
+  fi
+
+  rm -rf "${probe_root}"
+  echo "${driver}"
+}
+
 setup_buildx() {
   echo >&2 "Creating docker-container buildx builder..."
   docker buildx create --name multi --driver docker-container --use
@@ -120,12 +173,21 @@ start_docker() {
     docker_opts+=" --mtu ${mtu}"
   fi
 
-  if [[ "${docker_opts}" != *'--data-root'* ]] && [[ "${docker_opts}" != *'--graph'* ]]; then
+  local data_root='/scratch/docker'
+  if [[ "${docker_opts}" == *'--data-root'* ]]; then
+    data_root="$(printf '%s' "${docker_opts}" | sed -n 's/.*--data-root[= ]\+\([^ ]*\).*/\1/p')"
+  elif [[ "${docker_opts}" == *'--graph'* ]]; then
+    data_root="$(printf '%s' "${docker_opts}" | sed -n 's/.*--graph[= ]\+\([^ ]*\).*/\1/p')"
+  else
     docker_opts+=' --data-root /scratch/docker'
   fi
 
   if [[ "${docker_opts}" != *'--storage-driver'* ]] && [[ "${docker_opts}" != *'-s '* ]]; then
-    docker_opts+=' --storage-driver vfs'
+    mkdir -p "${data_root}"
+    local storage_driver
+    storage_driver="$(select_storage_driver "${data_root}")"
+    echo >&2 "Selected Docker storage driver: ${storage_driver}"
+    docker_opts+=" --storage-driver ${storage_driver}"
   fi
 
   if [[ -n "${DOCKER_MIRROR}" ]]; then
@@ -170,6 +232,7 @@ await_docker() {
 
   local duration=$((SECONDS - start))
   echo >&2 "Docker available after ${duration} seconds."
+  echo >&2 "Active Docker storage driver: $(docker info --format '{{.Driver}}')"
 }
 
 stop_docker() {
