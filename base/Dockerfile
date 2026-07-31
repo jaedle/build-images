@@ -8,6 +8,8 @@ RUN apt-get update &&  \
       gnupg \
       iproute2 \
       jq \
+      unzip \
+      zip \
     && \
     rm -rf /var/lib/apt/lists/*
 
