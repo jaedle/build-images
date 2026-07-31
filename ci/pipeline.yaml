@@ -221,9 +221,11 @@ jobs:
           run:
             path: /entrypoint.sh
             args:
-              - |                
+              - |
                 mise --version
                 jq --version
+                zip --version
+                unzip -v
 
   - name: test-concourse-dind
     plan:
