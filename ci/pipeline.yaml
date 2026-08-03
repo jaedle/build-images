@@ -227,6 +227,7 @@ jobs:
                 zip --version
                 unzip -v
                 gcc --version
+                ssh -V
               - |
                 # go test -race needs cgo, which needs a working C toolchain
                 cd "$(mktemp -d)"
