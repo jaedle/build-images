@@ -226,6 +226,13 @@ jobs:
                 jq --version
                 zip --version
                 unzip -v
+                gcc --version
+              - |
+                # go test -race needs cgo, which needs a working C toolchain
+                cd "$(mktemp -d)"
+                go mod init smoke
+                printf 'package smoke\n\nimport "testing"\n\nfunc TestSmoke(t *testing.T) {}\n' > smoke_test.go
+                go test -race ./...
 
   - name: test-concourse-dind
     plan:
