@@ -4,10 +4,12 @@ RUN apt-get update &&  \
     apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
+      gcc \
       git \
       gnupg \
       iproute2 \
       jq \
+      libc6-dev \
       unzip \
       zip \
     && \
