@@ -10,6 +10,7 @@ RUN apt-get update &&  \
       iproute2 \
       jq \
       libc6-dev \
+      openssh-client \
       unzip \
       zip \
     && \
