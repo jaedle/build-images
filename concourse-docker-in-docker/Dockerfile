@@ -32,40 +32,8 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
     && \
     rm -rf /var/lib/apt/lists/*
 
-## Shared libraries Chromium needs at runtime.
-##
-## Playwright downloads its own browser binaries, but never the system
-## libraries they link against — a repo running browser tests here otherwise
-## fails at launch with "error while loading shared libraries: libglib-2.0.so.0"
-## and exit code 127. The list is exactly what `ldd` reports missing for
-## playwright's chrome and chrome-headless-shell on this base; fonts-liberation
-## keeps rendered text from collapsing to blank boxes in screenshots.
-
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-      fonts-liberation \
-      libasound2 \
-      libatk-bridge2.0-0 \
-      libatk1.0-0 \
-      libatspi2.0-0 \
-      libcairo2 \
-      libcups2 \
-      libdbus-1-3 \
-      libgbm1 \
-      libglib2.0-0 \
-      libnspr4 \
-      libnss3 \
-      libpango-1.0-0 \
-      libx11-6 \
-      libxcb1 \
-      libxcomposite1 \
-      libxdamage1 \
-      libxext6 \
-      libxfixes3 \
-      libxkbcommon0 \
-      libxrandr2 \
-    && \
-    rm -rf /var/lib/apt/lists/*
+## Chromium runtime libraries (libglib, libnss3, fonts-liberation, ...)
+## are provided by the base image.
 
 COPY --from=binfmt-image /opt/binfmt/binfmt.tar /opt/binfmt/binfmt.tar
 

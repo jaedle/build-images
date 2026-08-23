@@ -13,6 +13,33 @@ RUN apt-get update &&  \
       openssh-client \
       unzip \
       zip \
+      ## Shared libraries Chromium needs at runtime.
+      ## Playwright downloads its own browser binaries, but never the system
+      ## libraries they link against — browser tests here otherwise fail at
+      ## launch with "error while loading shared libraries: libglib-2.0.so.0"
+      ## and exit code 127. fonts-liberation keeps rendered text from
+      ## collapsing to blank boxes in screenshots.
+      fonts-liberation \
+      libasound2 \
+      libatk-bridge2.0-0 \
+      libatk1.0-0 \
+      libatspi2.0-0 \
+      libcairo2 \
+      libcups2 \
+      libdbus-1-3 \
+      libgbm1 \
+      libglib2.0-0 \
+      libnspr4 \
+      libnss3 \
+      libpango-1.0-0 \
+      libx11-6 \
+      libxcb1 \
+      libxcomposite1 \
+      libxdamage1 \
+      libxext6 \
+      libxfixes3 \
+      libxkbcommon0 \
+      libxrandr2 \
     && \
     rm -rf /var/lib/apt/lists/*
 
